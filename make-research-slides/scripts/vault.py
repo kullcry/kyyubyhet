@@ -1,0 +1,113 @@
+"""Build a new portable Obsidian folder from verified bibliographic records."""
+import argparse, hashlib, json, re, shutil, unicodedata
+from pathlib import Path
+from urllib.parse import quote
+from zipfile import ZIP_DEFLATED, ZipFile
+import fitz
+
+def label(s):
+    return re.sub(r'[\x00-\x1f\\/:*?"<>|#^\[\]]+', ' ', str(s)).strip(' .')[:65] or '未命名'
+
+def identity(p):
+    doi=re.sub(r'^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)','',p.get('doi','').strip(),flags=re.I).lower()
+    if doi and not re.fullmatch(r'10\.\d{4,9}/\S+',doi):
+        raise ValueError('Invalid DOI: '+doi)
+    k=doi or re.sub(r'\W+','',unicodedata.normalize('NFKC',p['title']+p['author']+str(p['year'])).casefold())
+    return doi,hashlib.sha256(k.encode()).hexdigest()[:12]
+
+def wiki(name,title):
+    return '[['+name+'|'+title+']]'
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('records',type=Path)
+    ap.add_argument('out',type=Path)
+    ap.add_argument('--library-first',action='store_true',help='Archive references before assigning slides')
+    args=ap.parse_args()
+    first=args.library_first
+    dest=args.out
+    zpath=dest.parent/(dest.name+'.zip')
+    if zpath.exists() or dest.exists(): ap.error('Choose a new output path')
+    projects=json.loads(args.records.read_text(encoding='utf8'))['projects']
+    catalog={}
+    guides={}
+    for task in projects:
+        name='汇报 - '+label(task['name'])
+        if name in guides: raise ValueError('Duplicate or ambiguous project name')
+        guides[name]=['# '+task['name'],'[[文献导航]]','## 备选文献与证据' if first else '## 逐页图源']
+        for p in task['papers']:
+            doi,key=identity(p)
+            if key not in catalog:
+                catalog[key]=dict(doi=doi,p=p,filename=label(str(p['year'])+' '+p['author']+' - '+p['topic'])+' '+key,
+                                  tags=[],uses=[],src=None,count=0)
+            a=catalog[key]
+            for t in p['tags']:
+                tag=re.sub(r'[^\w\-]+','_',t.strip()).strip('_')
+                if tag and tag not in a['tags']: a['tags'].append(tag)
+            if p.get('pdf') and not a['src']:
+                src=(args.records.parent/p['pdf']).resolve()
+                if src.read_bytes()[:5]!=b'%PDF-': raise ValueError('Invalid PDF signature')
+                with fitz.open(src) as doc:
+                    if not doc.is_pdf or doc.needs_pass or not len(doc): raise ValueError('Unreadable PDF')
+                    a['count']=len(doc)
+                a['src']=src
+            evidence=p.get('uses') or []
+            if first:
+                evidence=[dict(item,pages='候选') for item in evidence] or [dict(pages='候选')]
+            for u in evidence:
+                if (name,u) not in a['uses']: a['uses'].append((name,u))
+    if not catalog: ap.error('No records')
+    for d in ['文献','附件','汇报']: (dest/d).mkdir(parents=True,exist_ok=False)
+    topics={}
+    pending=[]
+    for key,a in catalog.items():
+        p=a['p']
+        fn=a['filename']
+        doi=a['doi']
+        url=p.get('url') or ('https://doi.org/'+quote(doi,safe='/') if doi else '')
+        if not re.match('https?://',url): raise ValueError('Missing stable URL')
+        status='已收录 PDF' if a['src'] else p.get('status','仅链接，待补全文')
+        ref=wiki(fn,p['topic'])+'（'+str(p['year'])+'，'+p['author']+'）'
+        fields=dict(title=p['title'],year=p['year'],doi=doi,tags=a['tags'],status=status)
+        body=['---']+[k+': '+json.dumps(v,ensure_ascii=False) for k,v in fields.items()]+['---','# '+p['topic'],p['title'],'[论文入口]('+url+')']
+        if doi: body.append('[DOI '+doi+'](https://doi.org/'+quote(doi,safe='/')+')')
+        if a['src']:
+            shutil.copyfile(a['src'],dest/'附件'/(fn+'.pdf'))
+            body.append(wiki(fn+'.pdf','打开 PDF')+' · '+str(a['count'])+' 页')
+        else:
+            body.append(status)
+            pending.append('- '+ref+' · [原文]('+url+')')
+        body.extend(['## 研究要点',p.get('summary',''),'## 备选证据' if first else '## 在哪些汇报中使用'])
+        for name,u in a['uses']:
+            loc=u.get('fig','')
+            n=u.get('pdfpage')
+            if n and a['src']:
+                if not 1<=int(n)<=a['count']: raise ValueError('Invalid PDF page')
+                loc=wiki(fn+'.pdf#page='+str(n),loc or 'PDF 第 '+str(n)+' 页')
+            entry=' · '.join(str(t) for t in [u['pages'],loc,u.get('note')] if t)
+            body.append('- '+wiki(name,name[5:])+' · '+entry)
+            guides[name].append('- '+entry+' · '+ref)
+        if not a['uses']: body.append('已归档，本次未引用。')
+        body.extend(['## 参考文献',p['citation'],'## 我的批注',''])
+        (dest/'文献'/(fn+'.md')).write_text('\n'.join(body),encoding='utf8')
+        for t in a['tags'] or ['待分类']: topics.setdefault(t,[]).append('- '+ref)
+    index=['# 文献导航',f'共 {len(catalog)} 篇，已收录 {len(catalog)-len(pending)} 份 PDF，待补全文 {len(pending)} 篇。','## 按汇报查找']
+    for task,(name,body) in zip(projects,guides.items()):
+        index.append('- '+wiki(name,name[5:]))
+        if not first and task.get('brief'): body.extend(['',task['brief']])
+        (dest/'汇报'/(name+'.md')).write_text('\n'.join(body)+'\n',encoding='utf8')
+    if pending: index+=['## 待补全文']+pending
+    index+=['## 按主题查找']
+    for t,items in topics.items(): index+=['### '+t]+items
+    (dest/'文献导航.md').write_text('\n'.join(index)+'\n',encoding='utf8')
+    files=[p for p in dest.rglob('*') if p.is_file()]
+    targets={p.stem if p.suffix=='.md' else p.name for p in files}
+    for note in dest.rglob('*.md'):
+        for link in re.findall(r'\[\[([^\]|#]+)',note.read_text(encoding='utf8')):
+            if link not in targets: raise ValueError('Broken internal link: '+link)
+    with ZipFile(zpath,'x',ZIP_DEFLATED) as archive:
+        for f in sorted(files): archive.write(f,f.relative_to(dest.parent))
+    with ZipFile(zpath) as archive:
+        if archive.testzip(): raise ValueError('ZIP integrity failed')
+    print('papers',len(catalog),'PDFs',len(catalog)-len(pending),'projects',len(projects))
+if __name__=='__main__': main()
