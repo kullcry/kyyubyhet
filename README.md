@@ -1,4 +1,4 @@
-# kyyubyhet
+# Research-PPT-and-Translation
 
 ## 科研汇报与文献翻译 · Research Skills
 
@@ -24,7 +24,7 @@
 
 ## 安装与使用
 
-1. [下载仓库 ZIP](https://github.com/kullcry/kyyubyhet/archive/refs/heads/main.zip) 并解压。选择一个或两个直接含有 `SKILL.md` 的文件夹，保留各自目录结构。
+1. 在仓库首页选择 **Code → Download ZIP**，下载后解压。选择一个或两个直接含有 `SKILL.md` 的文件夹，保留各自目录结构。
 2. 在 Codex 中，将所选文件夹放入项目的 `.agents/skills/` 或个人的 `$HOME/.agents/skills/`。其他支持 Agent Skills 的客户端请按其导入方式加载。可参考 [Skills 使用说明](https://learn.chatgpt.com/docs/build-skills)。
 3. 在对话中选择对应的 Skill，并提供主题、论文或指定的资料范围。需要运行辅助脚本时，参考各目录的 `requirements.txt`，建议使用独立的 Python 3.10+ 环境。
 
