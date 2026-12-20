@@ -8,6 +8,12 @@ import fitz
 def label(s):
     return re.sub(r'[\x00-\x1f\\/:*?"<>|#^\[\]]+', ' ', str(s)).strip(' .')[:65] or '未命名'
 
+def directory_name(s):
+    # Use explicit, portable directory components; never accept paths.
+    if not isinstance(s,str) or not s or s!=label(s) or s in ('.','..','汇报索引') or re.fullmatch(r'(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?',s):
+        raise ValueError('Invalid subject/category directory name: '+repr(s))
+    return s
+
 def identity(p):
     doi=re.sub(r'^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)','',p.get('doi','').strip(),flags=re.I).lower()
     if doi and not re.fullmatch(r'10\.\d{4,9}/\S+',doi):
@@ -28,19 +34,25 @@ def main():
     dest=args.out
     zpath=dest.parent/(dest.name+'.zip')
     if zpath.exists() or dest.exists(): ap.error('Choose a new output path')
-    projects=json.loads(args.records.read_text(encoding='utf8'))['projects']
+    records=json.loads(args.records.read_text(encoding='utf8'))
+    subject=directory_name(records['subject'])
+    if dest.name!=subject: ap.error('Output folder name must equal subject; choose a different parent directory for each stage')
+    navigation=subject+'文献导航'
+    projects=records['projects']
     catalog={}
     guides={}
     for task in projects:
-        name='汇报 - '+label(task['name'])
+        name='汇报 - '+subject+' · '+label(task['name'])
         if name in guides: raise ValueError('Duplicate or ambiguous project name')
-        guides[name]=['# '+task['name'],'[[文献导航]]','## 备选文献与证据' if first else '## 逐页图源']
+        guides[name]=['# '+task['name'],wiki(navigation,navigation),'## 备选文献与证据' if first else '## 逐页图源']
         for p in task['papers']:
             doi,key=identity(p)
+            category=directory_name(p['category'])
             if key not in catalog:
                 catalog[key]=dict(doi=doi,p=p,filename=label(str(p['year'])+' '+p['author']+' - '+p['topic'])+' '+key,
-                                  tags=[],uses=[],src=None,count=0)
+                                  category=category,tags=[],uses=[],src=None,count=0)
             a=catalog[key]
+            if a['category']!=category: raise ValueError('Conflicting primary categories for '+(doi or p['title']))
             for t in p['tags']:
                 tag=re.sub(r'[^\w\-]+','_',t.strip()).strip('_')
                 if tag and tag not in a['tags']: a['tags'].append(tag)
@@ -57,8 +69,11 @@ def main():
             for u in evidence:
                 if (name,u) not in a['uses']: a['uses'].append((name,u))
     if not catalog: ap.error('No records')
-    for d in ['文献','附件','汇报']: (dest/d).mkdir(parents=True,exist_ok=False)
+    categories=sorted({a['category'] for a in catalog.values()})
+    if len({x.casefold() for x in categories})!=len(categories): raise ValueError('Ambiguous directory names')
+    for d in categories+['汇报索引']: (dest/d).mkdir(parents=True,exist_ok=False)
     topics={}
+    groups={}
     pending=[]
     for key,a in catalog.items():
         p=a['p']
@@ -68,11 +83,11 @@ def main():
         if not re.match('https?://',url): raise ValueError('Missing stable URL')
         status='已收录 PDF' if a['src'] else p.get('status','仅链接，待补全文')
         ref=wiki(fn,p['topic'])+'（'+str(p['year'])+'，'+p['author']+'）'
-        fields=dict(title=p['title'],year=p['year'],doi=doi,tags=a['tags'],status=status)
+        fields=dict(title=p['title'],year=p['year'],doi=doi,subject=subject,category=a['category'],tags=a['tags'],status=status)
         body=['---']+[k+': '+json.dumps(v,ensure_ascii=False) for k,v in fields.items()]+['---','# '+p['topic'],p['title'],'[论文入口]('+url+')']
         if doi: body.append('[DOI '+doi+'](https://doi.org/'+quote(doi,safe='/')+')')
         if a['src']:
-            shutil.copyfile(a['src'],dest/'附件'/(fn+'.pdf'))
+            shutil.copyfile(a['src'],dest/a['category']/(fn+'.pdf'))
             body.append(wiki(fn+'.pdf','打开 PDF')+' · '+str(a['count'])+' 页')
         else:
             body.append(status)
@@ -89,17 +104,20 @@ def main():
             guides[name].append('- '+entry+' · '+ref)
         if not a['uses']: body.append('已归档，本次未引用。')
         body.extend(['## 参考文献',p['citation'],'## 我的批注',''])
-        (dest/'文献'/(fn+'.md')).write_text('\n'.join(body),encoding='utf8')
+        (dest/a['category']/(fn+'.md')).write_text('\n'.join(body),encoding='utf8')
+        groups.setdefault(a['category'],[]).append('- '+ref)
         for t in a['tags'] or ['待分类']: topics.setdefault(t,[]).append('- '+ref)
-    index=['# 文献导航',f'共 {len(catalog)} 篇，已收录 {len(catalog)-len(pending)} 份 PDF，待补全文 {len(pending)} 篇。','## 按汇报查找']
+    index=['# '+navigation,f'共 {len(catalog)} 篇，已收录 {len(catalog)-len(pending)} 份 PDF，待补全文 {len(pending)} 篇。','## 按汇报查找']
     for task,(name,body) in zip(projects,guides.items()):
         index.append('- '+wiki(name,name[5:]))
         if not first and task.get('brief'): body.extend(['',task['brief']])
-        (dest/'汇报'/(name+'.md')).write_text('\n'.join(body)+'\n',encoding='utf8')
+        (dest/'汇报索引'/(name+'.md')).write_text('\n'.join(body)+'\n',encoding='utf8')
     if pending: index+=['## 待补全文']+pending
-    index+=['## 按主题查找']
+    index+=['## 按分类目录查找']
+    for category,items in groups.items(): index+=['### '+category+'（'+str(len(items))+' 篇）']+items
+    index+=['## 按主题标签查找']
     for t,items in topics.items(): index+=['### '+t]+items
-    (dest/'文献导航.md').write_text('\n'.join(index)+'\n',encoding='utf8')
+    (dest/(navigation+'.md')).write_text('\n'.join(index)+'\n',encoding='utf8')
     files=[p for p in dest.rglob('*') if p.is_file()]
     targets={p.stem if p.suffix=='.md' else p.name for p in files}
     for note in dest.rglob('*.md'):
