@@ -33,7 +33,8 @@ def main():
     first=args.library_first
     dest=args.out
     zpath=dest.parent/(dest.name+'.zip')
-    if zpath.exists() or dest.exists(): ap.error('Choose a new output path')
+    mpath=dest.parent/(dest.name+'_待补全文.json')
+    if zpath.exists() or dest.exists() or mpath.exists(): ap.error('Choose a new output path')
     records=json.loads(args.records.read_text(encoding='utf8'))
     subject=directory_name(records['subject'])
     if dest.name!=subject: ap.error('Output folder name must equal subject; choose a different parent directory for each stage')
@@ -75,6 +76,7 @@ def main():
     topics={}
     groups={}
     pending=[]
+    missing_records=[]
     for key,a in catalog.items():
         p=a['p']
         fn=a['filename']
@@ -92,6 +94,10 @@ def main():
         else:
             body.append(status)
             pending.append('- '+ref+' · [原文]('+url+')')
+            locations=list(dict.fromkeys(name[5:]+' / '+str(u['pages']) for name,u in a['uses']))
+            missing_records.append(dict(title=p['title'],author=p['author'],year=p['year'],
+                category=a['category'],doi=doi,doi_url='https://doi.org/'+quote(doi,safe='/') if doi else '',
+                url=url,status=status,uses=locations,record_id=key))
         body.extend(['## 研究要点',p.get('summary',''),'## 备选证据' if first else '## 在哪些汇报中使用'])
         for name,u in a['uses']:
             loc=u.get('fig','')
@@ -127,5 +133,9 @@ def main():
         for f in sorted(files): archive.write(f,f.relative_to(dest.parent))
     with ZipFile(zpath) as archive:
         if archive.testzip(): raise ValueError('ZIP integrity failed')
-    print('papers',len(catalog),'PDFs',len(catalog)-len(pending),'projects',len(projects))
+    if missing_records:
+        with mpath.open('x',encoding='utf8') as f:
+            json.dump(dict(subject=subject,papers=missing_records),f,ensure_ascii=False,indent=2)
+            f.write('\n')
+    print('papers',len(catalog),'PDFs',len(catalog)-len(pending),'projects',len(projects),'missing',len(missing_records))
 if __name__=='__main__': main()
