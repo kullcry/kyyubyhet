@@ -22,6 +22,6 @@
 
 ## 使用条件
 
-按[项目首页](../README.md)安装。本目录的 Python 脚本需要 Python 3.10+，可运行 `python -m pip install -r requirements.txt` 安装依赖。由 GPT 完成翻译，[排版脚本](scripts/parallel.py)读取译文与原件生成对照 PDF，[笔记脚本](scripts/link_note.py)用于关联笔记。输入样例、命令和复核步骤见[排版与归档说明](references/layout.md)。
+本流程需要具备文献读取、翻译和文件制作能力的 ChatGPT。若需自动把译文与原文关联并保存到 Obsidian，请连接有读写权限的私人 Vault。若只使用云端且没有库的访问权限，可以使用导入包手动归档。按[项目首页的使用前准备](../README.md)配置 ChatGPT 和 Obsidian 后，再安装。本目录的 Python 脚本需要 Python 3.10+，可运行 `python -m pip install -r requirements.txt` 安装依赖。由 GPT 完成翻译，[排版脚本](scripts/parallel.py)读取译文与原件生成对照 PDF，[笔记脚本](scripts/link_note.py)用于关联笔记。输入样例、命令和复核步骤见[排版与归档说明](references/layout.md)。
 
 建议核对扫描件识别、专业术语、上下标和统计数据。仅处理有权使用的资料，保留原件和个人批注的备份。
