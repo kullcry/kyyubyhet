@@ -103,7 +103,7 @@ def main():
     data=json.loads(a.translation.read_text(encoding='utf8'))
     if data['sha256']!=hashlib.sha256(a.source.read_bytes()).hexdigest():ap.error('Source PDF mismatch')
     pages=data['pages']; ids=[p['page'] for p in pages]
-    if not ids or ids!=sorted(set(ids)) or min(ids)<1 or max(ids)>len(doc):ap.error('Invalid page list')
+    if not ids or any(type(n) is not int for n in ids) or ids!=sorted(set(ids)) or min(ids)<1 or max(ids)>len(doc):ap.error('Invalid page list')
     if data['scope']=='full':
         if ids!=list(range(1,len(doc)+1)):ap.error('Missing source pages')
     elif data['scope']!='excerpt' or not data.get('selection'):ap.error('Specify full or describe excerpt')
@@ -148,13 +148,17 @@ def main():
     for i,(p,_,_,_) in enumerate(plan):
         pdf[i].show_pdf_page(LEFT,doc,p['page']-1,keep_proportion=True)
     pdf.set_toc(toc)
-    pdf.set_metadata({'title':data['title'],'subject':data.get('selection','中英对照'),'creator':'GPT · Research Translation'})
-    pdf.save(a.output,deflate=True,garbage=3)
-    with fitz.open(a.output) as check:
+    fingerprint=hashlib.sha256(json.dumps(data,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+    pdf.set_metadata({'title':data['title'],'subject':data['selection'] if data['scope']=='excerpt' else '中英对照',
+                      'keywords':'translation-v1:'+fingerprint,'creator':'GPT · Research Translation'})
+    rendered=pdf.tobytes(deflate=True,garbage=3)
+    with fitz.open(stream=rendered,filetype='pdf') as check:
         if len(check)!=len(plan): raise ValueError('Bad page count')
         for i,(p,_,_,rows) in enumerate(plan):
             right=check[i].get_text(clip=fitz.Rect(620,36,W,815))
             norm=lambda s:re.sub(r'\s','',unicodedata.normalize('NFKC',s))
             if norm(''.join(row[1] for row in rows))!=norm(right):raise ValueError(f'Inspect rendered text page {i+1}')
+    with a.output.open('xb') as f:
+        f.write(rendered)
     print(json.dumps({'source_pages':ids,'output_pages':len(plan),'first_output_page':dict(zip(ids,[v[2] for v in toc]))}))
 if __name__=='__main__':main()
