@@ -4,15 +4,23 @@
 
 ## 使用示例
 
-上传论文后，可以这样提问。
+此 Skill 可以独立使用：**不需要先调用科研汇报 Skill，也不需要进行四次确认。**
 
-> 用 $translate-research-papers 翻译这篇论文。请保留图内英文，逐项翻译图 2 的子图说明，原文和双栏 PDF 放在同一条 Obsidian 笔记下。
+上传英文论文 PDF 后，选择 `@translate-research-papers`（Codex 可用 `$translate-research-papers`），可以这样提问。
+
+> @translate-research-papers 帮我全文翻译这篇论文。左边保留英文原版页面，右边逐段翻译成中文。原文和双栏 PDF 放在同一条 Obsidian 笔记下。
+
+也可以只交付双栏 PDF，无须建立文献库。
 
 只需要部分内容时可直接指定范围。
 
 > 只翻第 3 节和表 2，标出它们在原 PDF 中的实际页码。
 
-在[科研汇报 PPT](../make-research-slides/)的第二步选好文献后，也可以指定要精读的论文。翻译完成后回到原来的确认环节。
+在[科研汇报 PPT](../make-research-slides/)的第二步选好文献后，也可以指定要精读的论文。
+
+> @translate-research-papers 翻译刚才入库的第三篇文献，译文归入它原来的分类。
+
+翻译完成后回到原来的确认环节，不自动推进 PPT 制作。没有已知全文时可先给可定位的 DOI / 链接；无法合法取得完整正文，则说明缺失范围并保留入口。
 
 ## 默认处理方式
 
