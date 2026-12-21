@@ -1,7 +1,6 @@
 interface:
-  display_name: 科研文献中英对照
-  short_description: 每步先询问，逐段翻译成双栏 PDF，关联 Zotero 原文并整理项目记忆
-  default_prompt: 用 $translate-research-papers 全文翻译选中的论文，每步先说思路并问我，双栏 PDF 关联 Zotero
-    原文，术语存入 Obsidian。
+  display_name: "科研文献中英对照"
+  short_description: "按需全文翻译或节译英文论文，生成双栏 PDF，可选挂接 Zotero 原条目"
+  default_prompt: "用 $translate-research-papers 翻译这篇论文，材料和范围明确时直接生成中英双栏 PDF。"
 policy:
   allow_implicit_invocation: true
