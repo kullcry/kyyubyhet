@@ -1,0 +1,41 @@
+[
+  {
+    "title": "负极材料",
+    "pages": 15,
+    "sha256": "10acd2c61cc3d22583cbe3d2dc918978c59df842c36fddd69c60a740525a9244",
+    "parts": [
+      "负极材料.pptx.part00",
+      "负极材料.pptx.part01",
+      "负极材料.pptx.part02"
+    ]
+  },
+  {
+    "title": "正极材料",
+    "pages": 21,
+    "sha256": "2bb349ec40a8bb74ac405db5eb38016aacdbb12bcfd321d6a6c37cdd13464fb4",
+    "parts": [
+      "正极材料.pptx.part00",
+      "正极材料.pptx.part01",
+      "正极材料.pptx.part02"
+    ]
+  },
+  {
+    "title": "锂负极",
+    "pages": 16,
+    "sha256": "0f7b0c37b53f4c3f62a470809ac3a67ca069caf57bf8c95f94377a2049686a66",
+    "parts": [
+      "锂负极.pptx.part00",
+      "锂负极.pptx.part01"
+    ]
+  },
+  {
+    "title": "电解液溶剂化结构与金属锂沉积",
+    "pages": 19,
+    "sha256": "2c6ae9e1830597de1f40e57ceb6d7612b2e3373836d0f4ce55daf84c9da40e67",
+    "parts": [
+      "电解液溶剂化结构与金属锂沉积.pptx.part00",
+      "电解液溶剂化结构与金属锂沉积.pptx.part01",
+      "电解液溶剂化结构与金属锂沉积.pptx.part02"
+    ]
+  }
+]

@@ -1,6 +1,7 @@
 interface:
-  display_name: "科研文献中英对照"
-  short_description: "用 GPT 完整翻译学术论文，左侧原版右侧中文，双栏 PDF 关联 Obsidian 文献笔记"
-  default_prompt: "用 $translate-research-papers 把这篇论文逐段翻成中文，左侧保留原版、右侧给出译文，生成双栏 PDF 并关联文献笔记。"
+  display_name: 科研文献中英对照
+  short_description: 每步先询问，逐段翻译成双栏 PDF，关联 Zotero 原文并整理项目记忆
+  default_prompt: 用 $translate-research-papers 全文翻译选中的论文，每步先说思路并问我，双栏 PDF 关联 Zotero
+    原文，术语存入 Obsidian。
 policy:
   allow_implicit_invocation: true

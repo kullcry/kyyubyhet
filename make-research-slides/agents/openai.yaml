@@ -1,6 +1,6 @@
 interface:
-  display_name: "科研汇报 PPT"
-  short_description: "先确认汇报大纲，再按大纲归档文献和选图，分阶段确认内容与预览，生成可编辑 PPT 和讲稿"
-  default_prompt: "用 $make-research-slides 做一套 10 分钟研究汇报，先给我大纲，确认后再查文献、归档到 Obsidian 并选图。"
+  display_name: 科研汇报 PPT
+  short_description: 每步先讲思路并询问，Zotero 管文献，先出图再做可编辑 PPT，Obsidian 记思路
+  default_prompt: 用 $make-research-slides 做一份 10 分钟科研汇报，每一步先讲思路并问我，最后把资料与思路整理进 Obsidian。
 policy:
   allow_implicit_invocation: true

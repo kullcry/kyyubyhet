@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>科研汇报样例下载</title>
+<style>
+body{margin:5vh auto;padding:0 1.2rem;max-width:46rem;font:16px/1.65 system-ui,sans-serif;color:#172c46;background:#f6f8fc}
+h1{font-size:1.7rem;margin-bottom:0}p{margin:.3rem 0 1.4rem}article{border-top:1px solid #cfdaeb;padding:1rem 0}
+h2{font-size:1.12rem;margin:0 0 .55rem}button{cursor:pointer;background:#084c99;color:white;border:0;border-radius:.35rem;font:inherit;padding:.32rem .9rem;margin-right:1rem}button:disabled{opacity:.6}
+small,output{color:#365573}summary{cursor:pointer;color:#084c99}input{max-width:100%}details{padding:.5rem 0 1rem}
+</style>
+<h1>科研汇报样例</h1><p>选一份汇报，浏览器会从 GitHub 获取对应文件，核对完整性后保存可编辑的 PPTX。</p>
+<details><summary>已下载整个仓库？可以离线还原</summary>
+<p>解压后点下方按钮，在 examples/parts 文件夹中全选文件，再点击所需汇报。选中的文件只在本机处理。清空选择可刷新页面。</p>
+<input type="file" multiple><div role="status"></div></details>
+<main></main>
+<script>
+const papers=[{"title": "负极材料", "pages": 15, "sha256": "10acd2c61cc3d22583cbe3d2dc918978c59df842c36fddd69c60a740525a9244", "parts": ["负极材料.pptx.part00", "负极材料.pptx.part01", "负极材料.pptx.part02"]}, {"title": "正极材料", "pages": 21, "sha256": "2bb349ec40a8bb74ac405db5eb38016aacdbb12bcfd321d6a6c37cdd13464fb4", "parts": ["正极材料.pptx.part00", "正极材料.pptx.part01", "正极材料.pptx.part02"]}, {"title": "锂负极", "pages": 16, "sha256": "0f7b0c37b53f4c3f62a470809ac3a67ca069caf57bf8c95f94377a2049686a66", "parts": ["锂负极.pptx.part00", "锂负极.pptx.part01"]}, {"title": "电解液溶剂化结构与金属锂沉积", "pages": 19, "sha256": "2c6ae9e1830597de1f40e57ceb6d7612b2e3373836d0f4ce55daf84c9da40e67", "parts": ["电解液溶剂化结构与金属锂沉积.pptx.part00", "电解液溶剂化结构与金属锂沉积.pptx.part01", "电解液溶剂化结构与金属锂沉积.pptx.part02"]}];
+const local=new Map();
+document.querySelector("input").onchange=e=>{
+ local.clear();
+ for(const f of e.target.files) local.set(f.name.normalize("NFC"),f);
+ document.querySelector('[role=status]').textContent='已选 '+local.size+' 个文件。';
+};
+for(const paper of papers){
+ const row=document.createElement('article');
+ row.innerHTML='<h2>'+paper.title+' <small> · '+paper.pages+' 页</small></h2><button>下载 PPTX</button><output aria-live="polite"></output>';
+ document.querySelector('main').appendChild(row);
+ const button=row.querySelector('button'),out=row.querySelector('output');
+ button.onclick=async()=>{
+  button.disabled=true;
+  try{
+   const parts=[];
+   for(const name of paper.parts){
+    out.textContent='正在读取 '+(parts.length+1)+' / '+paper.parts.length;
+    if(local.size){
+      if(!local.has(name))throw Error('未选齐本篇文件，请在 parts 中全选。');
+      parts.push(local.get(name));
+    }else{
+      const r=await fetch('https://raw.githubusercontent.com/kullcry/kyyubyhet/main/examples/parts/'+encodeURIComponent(name),{credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!r.ok)throw Error('下载失败，请重试或使用离线还原。');
+      parts.push(await r.blob());
+    }
+   }
+   const file=new Blob(parts,{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'});
+   const sum=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),n=>n.toString(16).padStart(2,'0')).join('');
+   if(sum!==paper.sha256)throw Error('文件校验未通过，请重新下载。');
+   const a=document.createElement('a');a.download=paper.title+'.pptx';a.href=URL.createObjectURL(file);
+   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+   out.textContent='已校验，请查看下载列表。';
+  }catch(e){out.textContent=e.message.includes('请')?e.message:'读取失败，请在电脑浏览器打开并尝试离线还原。'}
+  finally{button.disabled=false}
+ };
+}
+</script></html>
